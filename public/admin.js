@@ -578,7 +578,7 @@
       rows.forEach((r, i) => { r._no = i + 1; }); // ลำดับตามเวลาที่ตอบ คงเดิมแม้กรองอยู่
       currentResponses = { meeting: m, headers: res.headers, rows: res.rows, objects: rows };
       const keepFilter = respView.meetingId === m.id;
-      respView = { meetingId: m.id, filter: keepFilter ? respView.filter : 'all', query: keepFilter ? respView.query : '' };
+      respView = keepFilter ? respView : { meetingId: m.id, filter: 'all', group: 'all', query: '' };
       $('#respSearch').value = respView.query;
       $('#responseCount').textContent = rows.length ? '' : 'ยังไม่มีผู้ตอบรับ';
       $('#respTools').hidden = !rows.length;
@@ -592,7 +592,26 @@
 
   /* ------------------------------------- รายชื่อแบบย่อ + ค้นหา/กรอง */
 
-  let respView = { meetingId: null, filter: 'all', query: '' };
+  let respView = { meetingId: null, filter: 'all', group: 'all', query: '' };
+
+  /* กลุ่มหน่วยงาน: ส่วนกลาง (หน่วยงานส่วนกลางกรมอนามัย) / ศูนย์อนามัย / สสจ. / อื่น ๆ */
+  const normUnit = (s) => String(s || '').replace(/\s+/g, '').replace(/^กรมอนามัย/, '');
+  function unitGroup(unit) {
+    const u = String(unit || '').trim();
+    if (/ศูนย์อนามัย|สถาบันพัฒนาสุขภาวะเขตเมือง|^ศอ\.?\s*\d/.test(u)) return 'hpc';
+    if (/สาธารณสุขจังหวัด|^สสจ\.?/.test(u)) return 'pho';
+    const n = normUnit(u);
+    const central = (data && data.dohCentral) || [];
+    if (n && central.some((c) => n.startsWith(normUnit(c)))) return 'central';
+    return 'other';
+  }
+  const UNIT_GROUPS = [
+    ['all', 'ทุกหน่วยงาน'],
+    ['central', 'ส่วนกลาง'],
+    ['hpc', 'ศูนย์อนามัย'],
+    ['pho', 'สสจ.'],
+    ['other', 'อื่น ๆ'],
+  ];
 
   const RESP_FILTERS = [
     ['all', 'ทั้งหมด', () => true],
@@ -619,11 +638,26 @@
       b.addEventListener('click', () => { respView.filter = key; renderRespFilters(); renderRespRows(); });
       box.append(b);
     });
+
+    // แถวที่สอง: กลุ่มหน่วยงาน (นับตามตัวกรองการเข้าร่วมที่เลือกอยู่)
+    const groupBox = $('#respGroups');
+    groupBox.innerHTML = '';
+    const att = (RESP_FILTERS.find(([k]) => k === respView.filter) || RESP_FILTERS[0])[2];
+    const base = objects.filter(att);
+    UNIT_GROUPS.forEach(([key, label]) => {
+      const n = key === 'all' ? base.length : base.filter((r) => unitGroup(r.unit) === key).length;
+      const b = el('button', { type: 'button', class: 'chip chip-sub' + (respView.group === key ? ' active' : '') + (n ? '' : ' empty'), 'aria-pressed': String(respView.group === key) }, [
+        label, el('span', { class: 'chip-n', text: String(n) }),
+      ]);
+      b.addEventListener('click', () => { respView.group = key; renderRespFilters(); renderRespRows(); });
+      groupBox.append(b);
+    });
   }
 
   function respMatches(r) {
     const f = RESP_FILTERS.find(([k]) => k === respView.filter) || RESP_FILTERS[0];
     if (!f[2](r)) return false;
+    if (respView.group !== 'all' && unitGroup(r.unit) !== respView.group) return false;
     const q = respView.query.trim().toLowerCase();
     if (!q) return true;
     return [r.prefix, r.first_name, r.last_name, r.unit, r.province, r.position, r.email, r.phone]

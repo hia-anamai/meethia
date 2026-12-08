@@ -232,7 +232,10 @@
           <p class="hint" id="responseCount"></p>
           <!-- ค้นหาและกรอง: กดยอดสรุปเพื่อกรอง -->
           <div class="resp-tools" id="respTools" hidden>
-            <div class="resp-filters" id="respFilters" role="group" aria-label="กรองรายชื่อ"></div>
+            <div class="resp-filter-rows">
+              <div class="resp-filters" id="respFilters" role="group" aria-label="กรองตามการเข้าร่วม"></div>
+              <div class="resp-filters" id="respGroups" role="group" aria-label="กรองตามกลุ่มหน่วยงาน"></div>
+            </div>
             <input class="resp-search" id="respSearch" type="search" placeholder="ค้นหาชื่อ หน่วยงาน จังหวัด" aria-label="ค้นหารายชื่อ">
           </div>
           <div class="card flush">

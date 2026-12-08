@@ -33,6 +33,7 @@ ok('non-admin rejected', admin('login', { id_token: 'tok-stranger' }).auth === f
 let r = admin('overview');
 ok('overview nextId HIA001', r.ok && r.nextId === 'HIA001', JSON.stringify(r).slice(0, 200));
 ok('overview has default fixed people', /ผู้อำนวยการ/.test(r.config.register_fixed_people));
+ok('overview dohCentral = 23 central units (no ศูนย์อนามัย)', r.dohCentral.length === 23 && r.dohCentral.includes('กองประเมินผลกระทบต่อสุขภาพ') && !r.dohCentral.some((u) => /ศูนย์อนามัย/.test(u)));
 
 const ws = { type: 'workshop', attend_mode: 'onsite', name: 'อบรมทดสอบ', date_start: '2099-03-10', date_end: '2099-03-12', venue: 'โรงแรม', close_date: '', capacity: '1', status: 'เปิด', pay_food: 'เบิกจากผู้จัด', pay_lodging: 'เบิกจากผู้จัด', pay_travel: 'เบิกจากต้นสังกัด', pay_note: '', organizer_phone: '02 590 4321 ต่อ 1' };
 r = admin('saveMeeting', { meeting: ws });

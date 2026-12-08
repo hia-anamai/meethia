@@ -81,6 +81,7 @@ window.MOCK_API = (function () {
       custom_answers: JSON.stringify([{ q: 'ประเด็นที่ต้องการเสนอหรือสอบถามในที่ประชุม', a: 'การใช้ข้อมูลสุขภาพระดับอำเภอ\nและตัวชี้วัดที่ควรติดตาม' }, { q: 'ชื่อที่ต้องการให้แสดงบนป้ายชื่อ', a: 'พี่ศรี' }]) },
     { meeting_id: 'WS-02-2570', prefix: 'นาย', first_name: 'ประเสริฐ', last_name: 'มั่นคง', position: 'นักโภชนาการ', unit: 'สำนักโภชนาการ', province: 'นนทบุรี', phone: '0898765432', email: 'prasert@example.com', attendance: 'On-site', food: 'อาหารอิสลาม (ฮาลาล)', allergy: 'ถั่ว', need_lodging: 'ไม่ต้องการ', travel: 'รถยนต์ส่วนตัว', updated_at: '2026-11-21 14:30' },
     { meeting_id: 'WS-02-2570', prefix: 'นางสาว', first_name: 'วันดี', last_name: 'สุขใจ', position: 'พยาบาลวิชาชีพ', unit: 'สำนักงานสาธารณสุขจังหวัดเชียงใหม่', province: 'เชียงใหม่', phone: '0861112222', email: 'wandee@example.com', attendance: 'ไม่เข้าร่วม', absence_note: 'ติดราชการ', updated_at: '2026-11-22 09:05' },
+    { meeting_id: 'WS-02-2570', prefix: 'รศ.ดร.', first_name: 'พัชนา', last_name: 'ตัวอย่าง', position: 'อาจารย์', unit: 'คณะสาธารณสุขศาสตร์ มหาวิทยาลัยบูรพา', province: 'ชลบุรี', phone: '0871234567', email: 'patchana@example.com', attendance: 'On-site', food: 'อาหารทั่วไป', need_lodging: 'ไม่พักค้าง', travel: 'รถยนต์ส่วนตัว', updated_at: '2026-11-24 11:00' },
     { meeting_id: 'FULL-01-2570', prefix: 'นาย', first_name: 'เต็ม', last_name: 'แล้ว', position: 'นักวิชาการสาธารณสุข', unit: 'กองแผนงาน', province: 'นนทบุรี', phone: '0800000001', email: 'full1@example.com', attendance: 'On-site', food: 'อาหารทั่วไป', updated_at: '2026-11-23 09:00' },
     { meeting_id: 'FULLWS-01-2570', prefix: 'นาง', first_name: 'เต็ม', last_name: 'สอง', position: 'นักโภชนาการ', unit: 'ศูนย์อนามัยที่ 1', province: 'เชียงใหม่', phone: '0800000002', email: 'full2@example.com', attendance: 'On-site', food: 'อาหารทั่วไป', need_lodging: 'ต้องการ', updated_at: '2026-11-23 09:10' },
     { meeting_id: 'ANP-01-2570', prefix: 'ดร.', first_name: 'อนันต์', last_name: 'รักษ์ดี', position: 'ผู้อำนวยการ', unit: 'กองแผนงาน', province: 'นนทบุรี', phone: '0823334444', email: 'anan@example.com', attendance: 'Online', updated_at: '2026-11-05 08:40' },
@@ -143,6 +144,7 @@ window.MOCK_API = (function () {
           nextId: nextId(),
           lists, units: unitSheet, config: adminConfig,
           payOptions: ['เบิกจากผู้จัด', 'เบิกจากต้นสังกัด', 'ไม่มี'],
+          dohCentral: ['สำนักงานเลขานุการกรม', 'กองแผนงาน', 'สำนักส่งเสริมสุขภาพ', 'สำนักโภชนาการ', 'สำนักอนามัยสิ่งแวดล้อม', 'กองประเมินผลกระทบต่อสุขภาพ'],
         };
       case 'saveMeeting': {
         const m = b.meeting;

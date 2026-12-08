@@ -214,6 +214,11 @@ body.admin-busy .btn:not(.is-busy) { cursor: progress; }
 /* รายชื่อแบบย่อ: ค้นหา/กรอง */
 .resp-tools { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin: 4px 0 14px; }
 .resp-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.resp-filter-rows { display: grid; gap: 8px; }
+.chip.chip-sub { font-size: .84rem; padding: 5px 6px 5px 12px; background: var(--surface-2); border-color: transparent; }
+.chip.chip-sub.active { background: var(--ink-2, #3b4d52); border-color: var(--ink-2, #3b4d52); color: #fff; }
+.chip.chip-sub.empty:not(.active) { opacity: .55; }
+.resp-tools { align-items: flex-start; }
 .chip {
   font: inherit; font-family: var(--font-display); font-weight: 600; font-size: .9rem;
   display: inline-flex; align-items: center; gap: 8px;
