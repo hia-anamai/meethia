@@ -97,10 +97,15 @@
   }
 
   function shortDate(iso) {
-    if (!iso) return '';
-    const [y, m, d] = iso.split('-').map(Number);
+    // ชีตเก็บวันเข้าพัก/วันออกเป็นเซลล์วันที่ ระบบส่งมาเป็น "2026-12-14 00:00" จึงใช้เฉพาะ 10 ตัวแรก
+    const s = String(iso || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return String(iso || '');
+    const [y, m, d] = s.split('-').map(Number);
     return d + ' ' + MONTHS_SHORT[m - 1] + ' ' + String(y + 543).slice(2);
   }
+
+  // คอลัมน์ที่เป็นวันที่อย่างเดียว (ไม่มีเวลา): ตัดเวลา 00:00 ที่ติดมาจากเซลล์วันที่ในชีตออก
+  const DATE_ONLY = ['check_in', 'check_out'];
 
   function thaiRange(s, e) {
     if (!s) return '';
@@ -584,6 +589,8 @@
     showMeetingView('responses');
     try {
       const res = await call('responses', { id: m.id });
+      res.rows = res.rows.map((arr) => arr.map((v, i) =>
+        DATE_ONLY.includes(res.headers[i]) && /^\d{4}-\d{2}-\d{2}\b/.test(String(v || '')) ? String(v).slice(0, 10) : v));
       const rows = res.rows.map((arr) => Object.fromEntries(res.headers.map((h, i) => [h, arr[i]])));
       currentResponses = { meeting: m, headers: res.headers, rows: res.rows, objects: rows };
       const c = m.counts;
