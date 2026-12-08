@@ -384,10 +384,19 @@
         <div class="help-body edit-body">
           <p class="hint" id="registerSummary"></p>
           <div class="staff-tools" id="staffTools">
-            <button class="btn ghost small" type="button" id="staffAllBtn">เลือกทั้งหมด</button>
-            <button class="btn ghost small" type="button" id="staffNoneBtn">ไม่เลือก</button>
+            <input class="resp-search staff-search" id="staffSearch" type="search" placeholder="ค้นหาชื่อ ตำแหน่ง หรือกลุ่ม" aria-label="ค้นหาเจ้าหน้าที่">
+            <div class="staff-tool-row">
+              <label class="staff-only"><input type="checkbox" id="staffOnlyPicked"> แสดงเฉพาะที่เลือก</label>
+              <span class="staff-tool-btns">
+                <button class="linkish" type="button" id="staffAllBtn">เลือกทั้งหมด</button>
+                <button class="linkish" type="button" id="staffNoneBtn">ล้างที่เลือก</button>
+                <button class="linkish" type="button" id="staffExpandBtn">กางทุกกลุ่ม</button>
+                <button class="linkish" type="button" id="staffCollapseBtn">หุบทุกกลุ่ม</button>
+              </span>
+            </div>
           </div>
           <div class="staff-groups" id="staffGroups"></div>
+          <p class="hint staff-nomatch" id="staffNoMatch" hidden>ไม่พบรายชื่อที่ตรงกับคำค้น</p>
           <p class="hint" id="staffEmpty" hidden>ยังไม่มีรายชื่อเจ้าหน้าที่ เพิ่มได้ที่แท็บ <b>ตั้งค่าทั่วไป</b> &gt; รายชื่อเจ้าหน้าที่ · กดสร้างไฟล์ได้เลยถ้าต้องการเฉพาะผู้ตอบรับ</p>
         </div>
         <div class="edit-foot">

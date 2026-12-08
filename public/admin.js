@@ -1078,12 +1078,16 @@
     box.textContent = '';
     $('#staffEmpty').hidden = staff.length > 0;
     $('#staffTools').hidden = !staff.length;
+    $('#staffSearch').value = '';
+    $('#staffOnlyPicked').checked = false;
 
     const groups = new Map();
     staff.forEach((f) => {
       if (!groups.has(f.group)) groups.set(f.group, []);
       groups.get(f.group).push(f);
     });
+    // รายชื่อยาว: ทุกกลุ่มหุบไว้ก่อน (ยกเว้นมีกลุ่มเดียว) หัวกลุ่มบอกจำนวนที่เลือกและชื่อคนที่เลือก
+    const single = groups.size === 1;
     groups.forEach((list, gname) => {
       const gBox = el('input', { type: 'checkbox', class: 'staff-group-box', 'aria-label': 'เลือกทั้งกลุ่ม ' + gname });
       const items = list.map((f) => {
@@ -1091,46 +1095,98 @@
         cb.checked = chosen.has(cb.value);
         cb._staff = f;
         const already = onsite.some((p) => respondedAs(f, p));
-        const parts = [el('span', { class: 'staff-name', text: (f.first + ' ' + f.last_name).trim() })];
+        const name = (f.first + ' ' + f.last_name).trim();
+        const pos = f.position.replace(/\n/g, ' ');
+        const parts = [el('span', { class: 'staff-name', text: name })];
         if (already) parts.push(el('span', { class: 'pill att-onsite', text: 'ตอบรับแล้ว' }));
-        if (f.position) parts.push(el('span', { class: 'staff-pos', text: f.position.replace(/\n/g, ' ') }));
-        return el('label', { class: 'staff-item' }, [cb, el('span', { class: 'staff-text' }, parts)]);
+        if (pos) parts.push(el('span', { class: 'staff-pos', text: pos, title: pos }));
+        const item = el('label', { class: 'staff-item' }, [cb, el('span', { class: 'staff-text' }, parts)]);
+        item._search = (name + ' ' + pos).replace(/\s+/g, '').toLowerCase();
+        return item;
       });
-      const fs = el('fieldset', { class: 'staff-group' }, [
-        el('legend', {}, [
-          el('label', { class: 'staff-group-head' }, [
-            gBox, el('span', { text: gname }), el('span', { class: 'chip-n', text: list.length + ' คน' }),
-          ]),
+      const toggle = el('button', { type: 'button', class: 'staff-toggle', 'aria-expanded': String(single) }, [
+        el('span', { class: 'staff-gname', text: gname }),
+        el('span', { class: 'staff-picked' }),
+      ]);
+      const fs = el('section', { class: 'staff-group' + (single ? ' open' : '') }, [
+        el('div', { class: 'staff-group-head' }, [
+          gBox, toggle,
+          el('span', { class: 'chip-n staff-n' }),
+          el('span', { class: 'staff-chev', 'aria-hidden': 'true', text: '›' }),
         ]),
         el('div', { class: 'staff-list' }, items),
       ]);
+      fs._name = gname;
+      toggle.addEventListener('click', () => setGroupOpen(fs, !fs.classList.contains('open')));
+      $('.staff-chev', fs).addEventListener('click', () => setGroupOpen(fs, !fs.classList.contains('open')));
+      // ติ๊กหัวกลุ่ม: เลือก/เอาออกทั้งกลุ่ม (ถ้ากำลังค้นหา มีผลเฉพาะคนที่แสดงอยู่)
       gBox.addEventListener('change', () => {
-        $$('.staff-list input', fs).forEach((c) => { c.checked = gBox.checked; });
+        $$('.staff-item', fs).filter((it) => !it.hidden).forEach((it) => { $('input', it).checked = gBox.checked; });
         syncStaffDialog();
       });
       box.append(fs);
     });
-    syncStaffDialog();
+    filterStaff();
     $('#registerDialog').showModal();
   }
 
-  /** ช่องติ๊กของกลุ่ม: ครบ = ติ๊ก, บางคน = ขีด (indeterminate) และนับจำนวนที่เลือก */
+  function setGroupOpen(fs, open) {
+    fs.classList.toggle('open', open);
+    $('.staff-toggle', fs).setAttribute('aria-expanded', String(open));
+  }
+
+  /** ค้นหาชื่อ/ตำแหน่ง และ "แสดงเฉพาะที่เลือก": กลุ่มที่มีคนตรงเงื่อนไขกางออกให้อัตโนมัติ */
+  function filterStaff() {
+    const q = $('#staffSearch').value.replace(/\s+/g, '').toLowerCase();
+    const onlyPicked = $('#staffOnlyPicked').checked;
+    const filtering = !!q || onlyPicked;
+    let shown = 0;
+    $$('#staffGroups .staff-group').forEach((fs) => {
+      const gHit = !!q && fs._name.replace(/\s+/g, '').toLowerCase().includes(q);
+      let n = 0;
+      $$('.staff-item', fs).forEach((it) => {
+        const ok = (!q || gHit || it._search.includes(q)) && (!onlyPicked || $('input', it).checked);
+        it.hidden = !ok;
+        if (ok) n++;
+      });
+      fs.hidden = filtering && !n;
+      if (filtering && n) setGroupOpen(fs, true);
+      shown += n;
+    });
+    $('#staffNoMatch').hidden = !filtering || shown > 0;
+    syncStaffDialog();
+  }
+
+  /** หัวกลุ่ม: ครบ = ติ๊ก, บางคน = ขีด (indeterminate) จำนวนที่เลือก/ทั้งหมด และชื่อคนที่เลือก (ตอนหุบ) */
   function syncStaffDialog() {
     let total = 0;
     $$('#staffGroups .staff-group').forEach((fs) => {
       const boxes = $$('.staff-list input', fs);
-      const on = boxes.filter((c) => c.checked).length;
+      const picked = boxes.filter((c) => c.checked);
+      const on = picked.length;
       const g = $('.staff-group-box', fs);
       g.checked = on === boxes.length && on > 0;
       g.indeterminate = on > 0 && on < boxes.length;
+      const n = $('.staff-n', fs);
+      n.textContent = on ? on + '/' + boxes.length : String(boxes.length);
+      n.classList.toggle('on', on > 0);
+      const names = picked.map((c) => c._staff.first.replace(/^(นางสาว|นาง|นาย|น\.ส\.)\s*/, '') + ' ' + c._staff.last_name.slice(0, 1) + '.');
+      $('.staff-picked', fs).textContent = !on ? '' : on === boxes.length ? 'เลือกทั้งกลุ่ม'
+        : names.slice(0, 3).join(', ') + (on > 3 ? ' และอีก ' + (on - 3) + ' คน' : '');
       total += on;
     });
     $('#staffCount').textContent = $$('#staffGroups .staff-group').length ? 'เลือกเจ้าหน้าที่ ' + total + ' คน' : '';
   }
 
+  /** เลือกทั้งหมด / ไม่เลือก: ถ้ากำลังค้นหา มีผลเฉพาะรายชื่อที่แสดงอยู่ */
   function setAllStaff(on) {
-    $$('#staffGroups input[type="checkbox"]').forEach((c) => { c.checked = on; });
-    syncStaffDialog();
+    $$('#staffGroups .staff-item').filter((it) => !it.hidden && !it.parentNode.parentNode.hidden)
+      .forEach((it) => { $('input', it).checked = on; });
+    if ($('#staffOnlyPicked').checked) filterStaff(); else syncStaffDialog();
+  }
+
+  function setAllGroupsOpen(open) {
+    $$('#staffGroups .staff-group').forEach((fs) => setGroupOpen(fs, open));
   }
 
   async function downloadRegister(e) {
@@ -1449,6 +1505,12 @@
     $('#registerCancel').addEventListener('click', () => $('#registerDialog').close());
     $('#staffAllBtn').addEventListener('click', () => setAllStaff(true));
     $('#staffNoneBtn').addEventListener('click', () => setAllStaff(false));
+    $('#staffExpandBtn').addEventListener('click', () => setAllGroupsOpen(true));
+    $('#staffCollapseBtn').addEventListener('click', () => setAllGroupsOpen(false));
+    $('#staffSearch').addEventListener('input', filterStaff);
+    // Enter ในช่องค้นหาไม่ส่งฟอร์ม (ไม่สร้างไฟล์โดยไม่ตั้งใจ)
+    $('#staffSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
+    $('#staffOnlyPicked').addEventListener('change', (e) => { e.stopPropagation(); filterStaff(); });
     $('#refreshMeetingsBtn').addEventListener('click', refreshMeetings);
     $('#refreshRespBtn').addEventListener('click', refreshResponses);
     $('#respSearch').addEventListener('input', (e) => { respView.query = e.target.value; renderRespRows(); });
