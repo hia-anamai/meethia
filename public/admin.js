@@ -7,23 +7,6 @@
   // ค่าที่ผู้ตอบพิมพ์เพื่อบอกว่า "ไม่มี" (เช่น ช่องอาหารที่แพ้) ไม่ต้องแสดง
   const EMPTY_WORDS = ['-', '–', '—', '.', 'ไม่มี', 'ไม่แพ้', 'ไม่มีค่ะ', 'ไม่มีครับ', 'no', 'none', 'n/a', 'na', 'nil'];
   const hasValue = (v) => { const s = String(v == null ? '' : v).trim().toLowerCase(); return !!s && !EMPTY_WORDS.includes(s); };
-  const RESPONSE_COLS = [
-    ['ชื่อ-นามสกุล', (r) => r.prefix + r.first_name + ' ' + r.last_name],
-    ['ตำแหน่ง', (r) => r.position],
-    ['หน่วยงาน', (r) => r.unit],
-    ['จังหวัด', (r) => r.province],
-    ['การเข้าร่วม', (r) => r.attendance],
-    ['อาหาร', (r) => [r.food, hasValue(r.allergy) && 'แพ้: ' + r.allergy].filter(Boolean).join(' · ')],
-    ['ที่พัก', (r) => r.need_lodging],
-    ['เข้า–ออก', (r) => (r.check_in ? shortDate(r.check_in) + ' – ' + shortDate(r.check_out) : '')],
-    ['ห้อง', (r) => [r.room_type, r.roommate && 'กับ ' + r.roommate].filter(Boolean).join(' ')],
-    ['การเดินทาง', (r) => r.travel],
-    ['หมายเหตุ', (r) => [r.absence_note, r.lodging_note].filter(Boolean).join(' · ')],
-    ['โทร', (r) => r.phone],
-    ['อีเมล', (r) => r.email],
-    ['อัปเดตล่าสุด', (r) => r.updated_at],
-  ];
-
   const MODE_LABEL = { hybrid: 'On-site และ Online', onsite: 'On-site อย่างเดียว', online: 'Online อย่างเดียว' };
   const params = new URLSearchParams(location.search);
   const apiUrl = (window.APP_CONFIG && window.APP_CONFIG.API_URL) || '';
@@ -592,34 +575,181 @@
       res.rows = res.rows.map((arr) => arr.map((v, i) =>
         DATE_ONLY.includes(res.headers[i]) && /^\d{4}-\d{2}-\d{2}\b/.test(String(v || '')) ? String(v).slice(0, 10) : v));
       const rows = res.rows.map((arr) => Object.fromEntries(res.headers.map((h, i) => [h, arr[i]])));
+      rows.forEach((r, i) => { r._no = i + 1; }); // ลำดับตามเวลาที่ตอบ คงเดิมแม้กรองอยู่
       currentResponses = { meeting: m, headers: res.headers, rows: res.rows, objects: rows };
-      const c = m.counts;
-      $('#responseCount').textContent = 'ตอบรับ ' + rows.length + ' คน · On-site ' + c.onsite +
-        (m.type === 'workshop' ? ' · ขอที่พัก ' + c.lodging : ' · Online ' + c.online) + ' · ไม่เข้าร่วม ' + c.absent;
-      const cols = RESPONSE_COLS.slice(0, -3).concat(questionColumns(m, rows), RESPONSE_COLS.slice(-3));
-      const head = el('tr', {}, [el('th', { text: '#' }), el('th', { text: 'จัดการ' })]
-        .concat(cols.map(([h]) => el('th', { text: h }))));
-      $('#responseTable thead').append(head);
-      const tbody = $('#responseTable tbody');
-      tbody.innerHTML = '';
-      if (!rows.length) {
-        tbody.append(el('tr', {}, [el('td', { class: 'empty', colspan: String(cols.length + 2), text: 'ยังไม่มีผู้ตอบรับ' })]));
-        return;
-      }
-      rows.forEach((r, i) => {
-        const absent = r.attendance === 'ไม่เข้าร่วม';
-        const actions = el('td', { class: 'row-actions' }, [
-          el('button', { class: 'btn ghost small', type: 'button', text: 'แก้ไข', onclick: () => openRespEditor(m, r) }),
-          absent ? el('span', { class: 'pill closed', text: 'ไม่เข้าร่วม' })
-            : el('button', { class: 'btn ghost small', type: 'button', text: 'ไม่เข้าร่วม', onclick: (e) => manageResponse(e, 'setAbsent', m, r) }),
-          el('button', { class: 'btn danger small', type: 'button', text: 'ลบ', onclick: (e) => manageResponse(e, 'deleteResponse', m, r) }),
-        ]);
-        tbody.append(el('tr', {}, [el('td', { class: 'num', text: String(i + 1) }), actions]
-          .concat(cols.map(([, fn, cls]) => el('td', { text: fn(r) || '', class: cls || '' })))));
-      });
+      const keepFilter = respView.meetingId === m.id;
+      respView = { meetingId: m.id, filter: keepFilter ? respView.filter : 'all', query: keepFilter ? respView.query : '' };
+      $('#respSearch').value = respView.query;
+      $('#responseCount').textContent = rows.length ? '' : 'ยังไม่มีผู้ตอบรับ';
+      $('#respTools').hidden = !rows.length;
+      $('#respTip').hidden = !rows.length;
+      renderRespFilters();
+      renderRespRows();
     } catch (ex) {
       $('#responseCount').textContent = ex.message;
     }
+  }
+
+  /* ------------------------------------- รายชื่อแบบย่อ + ค้นหา/กรอง */
+
+  let respView = { meetingId: null, filter: 'all', query: '' };
+
+  const RESP_FILTERS = [
+    ['all', 'ทั้งหมด', () => true],
+    ['onsite', 'On-site', (r) => r.attendance === 'On-site'],
+    ['online', 'Online', (r) => r.attendance === 'Online'],
+    ['absent', 'ไม่เข้าร่วม', (r) => r.attendance === 'ไม่เข้าร่วม'],
+    ['lodging', 'ขอที่พัก', (r) => r.need_lodging === 'ต้องการ'],
+  ];
+
+  function renderRespFilters() {
+    const { meeting: m, objects } = currentResponses;
+    const mode = m.attend_mode || (m.type === 'workshop' ? 'onsite' : 'hybrid');
+    const box = $('#respFilters');
+    box.innerHTML = '';
+    RESP_FILTERS.forEach(([key, label, fn]) => {
+      const n = objects.filter(fn).length;
+      // ซ่อนตัวกรองที่ไม่เกี่ยวกับประชุมนี้ (เช่น Online ในประชุม On-site อย่างเดียว)
+      if (key === 'online' && mode === 'onsite' && !n) return;
+      if (key === 'onsite' && mode === 'online' && !n) return;
+      if (key === 'lodging' && m.type !== 'workshop' && !n) return;
+      const b = el('button', { type: 'button', class: 'chip' + (respView.filter === key ? ' active' : ''), 'aria-pressed': String(respView.filter === key) }, [
+        label, el('span', { class: 'chip-n', text: String(n) }),
+      ]);
+      b.addEventListener('click', () => { respView.filter = key; renderRespFilters(); renderRespRows(); });
+      box.append(b);
+    });
+  }
+
+  function respMatches(r) {
+    const f = RESP_FILTERS.find(([k]) => k === respView.filter) || RESP_FILTERS[0];
+    if (!f[2](r)) return false;
+    const q = respView.query.trim().toLowerCase();
+    if (!q) return true;
+    return [r.prefix, r.first_name, r.last_name, r.unit, r.province, r.position, r.email, r.phone]
+      .join(' ').toLowerCase().includes(q);
+  }
+
+  const ATT_CLASS = { 'On-site': 'att-onsite', Online: 'att-online', 'ไม่เข้าร่วม': 'att-absent' };
+
+  /** สรุปสั้น ๆ ต่อคน: อาหาร/แพ้ หรือ ที่พัก+วัน หรือเหตุผลที่ไม่มา */
+  function respBrief(r) {
+    if (r.attendance === 'ไม่เข้าร่วม') return r.absence_note || '';
+    const parts = [];
+    if (r.food) parts.push(r.food);
+    if (hasValue(r.allergy)) parts.push('แพ้ ' + r.allergy);
+    if (r.need_lodging === 'ต้องการ') {
+      parts.push('พัก' + (r.room_type ? r.room_type.replace('พัก', '') : '') + (r.check_in ? ' ' + shortDate(r.check_in) + '–' + shortDate(r.check_out) : ''));
+    } else if (r.need_lodging) {
+      parts.push(r.need_lodging === 'ไม่พักค้าง' ? 'ไม่พักค้าง' : 'ไม่ขอที่พัก');
+    }
+    return parts.join(' · ');
+  }
+
+  function renderRespRows() {
+    const { meeting: m, objects } = currentResponses;
+    const thead = $('#responseTable thead');
+    thead.innerHTML = '';
+    thead.append(el('tr', {}, [
+      el('th', { class: 'num', text: '#' }),
+      el('th', { text: 'ชื่อ-นามสกุล / ตำแหน่ง' }),
+      el('th', { class: 'col-unit', text: 'หน่วยงาน' }),
+      el('th', { text: 'การเข้าร่วม' }),
+      el('th', { class: 'col-brief', text: m.type === 'workshop' ? 'อาหาร / ที่พัก' : 'อาหาร / หมายเหตุ' }),
+      el('th', { class: 'col-go', 'aria-label': 'ดูรายละเอียด' }),
+    ]));
+    const tbody = $('#responseTable tbody');
+    tbody.innerHTML = '';
+    const list = objects.filter(respMatches);
+    if (!list.length) {
+      tbody.append(el('tr', {}, [el('td', { class: 'empty', colspan: '6', text: objects.length ? 'ไม่พบรายชื่อที่ตรงกับการค้นหา/ตัวกรอง' : 'ยังไม่มีผู้ตอบรับ' })]));
+      return;
+    }
+    list.forEach((r) => {
+      const name = (r.prefix || '') + r.first_name + ' ' + r.last_name;
+      const tr = el('tr', { class: 'resp-row', tabindex: '0', role: 'button', 'aria-label': 'ดูข้อมูล ' + name }, [
+        el('td', { class: 'num', text: String(r._no) }),
+        el('td', { class: 'col-name' }, [
+          el('span', { class: 'rname', text: name }),
+          el('span', { class: 'rsub', text: r.position || '' }),
+          el('span', { class: 'rsub only-narrow', text: [r.unit, r.province].filter(Boolean).join(' · ') }),
+        ]),
+        el('td', { class: 'col-unit' }, [
+          el('span', { text: r.unit || '' }),
+          el('span', { class: 'rsub', text: r.province || '' }),
+        ]),
+        el('td', { class: 'col-att' }, [el('span', { class: 'pill ' + (ATT_CLASS[r.attendance] || ''), text: r.attendance || '-' })]),
+        el('td', { class: 'col-brief rsub', text: respBrief(r) }),
+        el('td', { class: 'col-go', 'aria-hidden': 'true', text: '›' }),
+      ]);
+      tr.addEventListener('click', () => openRespDrawer(r));
+      tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openRespDrawer(r); } });
+      tbody.append(tr);
+    });
+  }
+
+  /* --------------------------------------------- แผงรายละเอียดผู้ตอบ */
+
+  let drawerResp = null;
+
+  function openRespDrawer(r) {
+    if (isBusy()) return;
+    const m = currentResponses.meeting;
+    drawerResp = r;
+    const name = (r.prefix || '') + r.first_name + ' ' + r.last_name;
+    $('#respDrawerNo').textContent = 'ลำดับที่ ' + r._no + ' · ' + (r.attendance || '');
+    $('#respDrawerName').textContent = name;
+    $('#respDrawerSub').textContent = [r.position, r.unit].filter(Boolean).join(' · ');
+
+    const body = $('#respDrawerBody');
+    body.innerHTML = '';
+    const section = (title, items) => {
+      const rows = items.filter(([, v]) => hasValue(v) || v === 0);
+      if (!rows.length) return;
+      body.append(el('h3', { text: title }), el('dl', { class: 'kv' }, rows.flatMap(([k, v, cls]) => [
+        el('dt', { text: k }), el('dd', { class: cls || '', text: String(v) }),
+      ])));
+    };
+    const tel = (r.phone || '').replace(/^'/, '');
+    section('ข้อมูลผู้เข้าร่วม', [
+      ['ตำแหน่ง', r.position], ['หน่วยงาน', r.unit], ['จังหวัด', r.province],
+    ]);
+    // ติดต่อ: กดโทร/ส่งอีเมลได้
+    const contact = el('dl', { class: 'kv' });
+    if (tel) contact.append(el('dt', { text: 'โทรศัพท์' }), el('dd', {}, [el('a', { href: 'tel:' + tel, text: tel })]));
+    if (r.email) contact.append(el('dt', { text: 'อีเมล' }), el('dd', {}, [el('a', { href: 'mailto:' + r.email, text: r.email })]));
+    if (contact.children.length) body.append(el('h3', { text: 'ติดต่อ' }), contact);
+    section('การเข้าร่วม', [
+      ['รูปแบบ', r.attendance], ['ประเภทอาหาร', r.food], ['อาหารที่แพ้', r.allergy], ['หมายเหตุ', r.absence_note, 'pre'],
+    ]);
+    if (m.type === 'workshop' || r.need_lodging) {
+      section('ที่พักและการเดินทาง', [
+        ['ที่พัก', r.need_lodging],
+        ['เข้าพัก – ออก', r.check_in ? shortDate(r.check_in) + ' – ' + shortDate(r.check_out) : ''],
+        ['ประเภทห้อง', r.room_type], ['ผู้พักร่วม', r.roommate], ['การเดินทาง', r.travel], ['หมายเหตุที่พัก', r.lodging_note, 'pre'],
+      ]);
+    }
+    const answers = questionTitles(m, [r]).map((q) => [q, answerOf(r, q) || '-', 'pre']);
+    if (answers.length && r.attendance !== 'ไม่เข้าร่วม') section('คำถามเพิ่มเติม', answers);
+    section('บันทึก', [['ตอบครั้งแรก', r.submitted_at], ['แก้ไขล่าสุด', r.updated_at]]);
+
+    const foot = $('#respDrawerFoot');
+    foot.innerHTML = '';
+    foot.append(
+      el('button', { class: 'btn primary', type: 'button', text: 'แก้ไขข้อมูล', onclick: () => { closeRespDrawer(); openRespEditor(m, r); } }),
+      r.attendance === 'ไม่เข้าร่วม' ? el('span', { class: 'drawer-spacer' })
+        : el('button', { class: 'btn ghost', type: 'button', text: 'เปลี่ยนเป็นไม่เข้าร่วม', onclick: (e) => manageResponse(e, 'setAbsent', m, r) }),
+      el('button', { class: 'btn danger', type: 'button', text: 'ลบ', onclick: (e) => manageResponse(e, 'deleteResponse', m, r) }),
+    );
+    const d = $('#respDrawer');
+    if (!d.open) d.showModal();
+    body.scrollTop = 0;
+  }
+
+  function closeRespDrawer() {
+    const d = $('#respDrawer');
+    if (d.open) d.close();
+    drawerResp = null;
   }
 
   /** คำตอบคำถามเพิ่มเติมที่เก็บเป็น JSON [{ q, a }] */
@@ -643,10 +773,6 @@
   function answerOf(r, q) {
     const hit = parseAnswers(r.custom_answers).find((x) => x.q === q);
     return hit ? hit.a : '';
-  }
-
-  function questionColumns(m, objects) {
-    return questionTitles(m, objects).map((q) => [q, (r) => answerOf(r, q), 'answer']);
   }
 
   /* ------------------------------------------------ แก้ไขข้อมูลผู้ตอบ */
@@ -765,6 +891,7 @@
     await withBusy(btn, async () => {
       try {
         await call(op, { id: m.id, email: r.email });
+        closeRespDrawer();
         toast(op === 'setAbsent' ? 'เปลี่ยนเป็นไม่เข้าร่วมแล้ว' : 'ลบรายชื่อแล้ว');
         data = await call('overview');
         renderMeetings();
@@ -1130,6 +1257,11 @@
     $('#backToListBtn').addEventListener('click', () => showMeetingView('list'));
     $('#csvBtn').addEventListener('click', downloadCsv);
     $('#registerBtn').addEventListener('click', downloadRegister);
+    $('#respSearch').addEventListener('input', (e) => { respView.query = e.target.value; renderRespRows(); });
+    $('#respDrawerClose').addEventListener('click', closeRespDrawer);
+    $('#respDrawer').addEventListener('cancel', () => { drawerResp = null; });
+    // กดพื้นหลังนอกแผงเพื่อปิด
+    $('#respDrawer').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeRespDrawer(); });
     $('#editRespForm').addEventListener('submit', saveRespEditor);
     $('#editRespForm').addEventListener('change', syncRespEditor);
     $('#editRespClose').addEventListener('click', closeRespEditor);

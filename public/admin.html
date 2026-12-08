@@ -230,11 +230,17 @@
           </div>
           <h2 id="responseTitle"></h2>
           <p class="hint" id="responseCount"></p>
+          <!-- ค้นหาและกรอง: กดยอดสรุปเพื่อกรอง -->
+          <div class="resp-tools" id="respTools" hidden>
+            <div class="resp-filters" id="respFilters" role="group" aria-label="กรองรายชื่อ"></div>
+            <input class="resp-search" id="respSearch" type="search" placeholder="ค้นหาชื่อ หน่วยงาน จังหวัด" aria-label="ค้นหารายชื่อ">
+          </div>
           <div class="card flush">
             <div class="table-scroll">
-              <table class="data" id="responseTable"><thead></thead><tbody></tbody></table>
+              <table class="data resp-table" id="responseTable"><thead></thead><tbody></tbody></table>
             </div>
           </div>
+          <p class="hint resp-tip" id="respTip" hidden>กดที่รายชื่อเพื่อดูข้อมูลทั้งหมด แก้ไข หรือเปลี่ยนเป็นไม่เข้าร่วม</p>
         </section>
       </section>
 
@@ -288,6 +294,20 @@
     </div>
 
     <div class="toast" id="toast" role="status" hidden></div>
+
+    <!-- รายละเอียดผู้ตอบ (แผงด้านขวา / เต็มจอบนมือถือ) -->
+    <dialog class="resp-drawer" id="respDrawer" aria-labelledby="respDrawerName">
+      <div class="drawer-head">
+        <div>
+          <p class="help-eyebrow" id="respDrawerNo"></p>
+          <h2 id="respDrawerName"></h2>
+          <p class="drawer-sub" id="respDrawerSub"></p>
+        </div>
+        <button type="button" class="help-close" id="respDrawerClose" aria-label="ปิด">×</button>
+      </div>
+      <div class="drawer-body" id="respDrawerBody"></div>
+      <div class="drawer-foot" id="respDrawerFoot"></div>
+    </dialog>
 
     <!-- แก้ไขข้อมูลผู้ตอบ (ผู้ดูแลแก้แทน เช่น เปลี่ยนรูปแบบการเข้าร่วม) -->
     <dialog class="help-dialog edit-dialog" id="editRespDialog" aria-labelledby="editRespTitle">
