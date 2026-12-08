@@ -1038,20 +1038,118 @@
    * A4 แนวนอน · TH Sarabun New 16 · ลำดับ / ชื่อ - สกุล / ตำแหน่ง / หน่วยงาน / ลายมือชื่อ เช้า-บ่าย
    * จัดกลุ่มตามหน่วยงาน (หน่วยงานผู้จัดขึ้นก่อน) · ประชุมหลายวันแยกแผ่นงานละวัน · มีแถวว่างท้ายตารางสำหรับผู้มาเพิ่ม
    * ผู้เข้าร่วม Online แยกไว้อีกแผ่นงาน (ไม่มีช่องลงนาม)
+   * ก่อนสร้างไฟล์ เปิดหน้าต่างให้ติ๊กเลือกเจ้าหน้าที่ (รายคน/ทั้งกลุ่ม) จากรายชื่อเจ้าหน้าที่ในตั้งค่าทั่วไป
    */
-  async function downloadRegister(e) {
+  const STAFF_PICK_KEY = 'rsvp_register_staff';
+
+  function loadStaffPicks() {
+    try { return JSON.parse(window.localStorage.getItem(STAFF_PICK_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+
+  /** จำว่าเลือกใครไว้ ต่อประชุม และครั้งล่าสุด (ใช้เป็นค่าตั้งต้นของประชุมถัดไป) */
+  function saveStaffPicks(meetingId, keys) {
+    try {
+      const all = loadStaffPicks();
+      all[meetingId] = keys;
+      all._last = keys;
+      window.localStorage.setItem(STAFF_PICK_KEY, JSON.stringify(all));
+    } catch (e) { /* โหมดส่วนตัว: ไม่จำก็ได้ */ }
+  }
+
+  const staffKey = (f) => f.group + '|' + nameKey(f.first + f.last_name);
+  const respondedAs = (f, p) => {
+    const k = nameKey(String(p.first_name || '') + String(p.last_name || ''));
+    return !!k && nameKey(f.first + f.last_name).endsWith(k);
+  };
+
+  function openRegisterDialog() {
     if (!currentResponses) return;
     const m = currentResponses.meeting;
     const people = currentResponses.objects.filter((r) => r.attendance && r.attendance !== 'ไม่เข้าร่วม');
-    if (!people.length) {
-      toast('ยังไม่มีผู้ตอบเข้าร่วม จึงยังไม่มีรายชื่อสำหรับทะเบียน', true);
+    const onsite = people.filter((r) => r.attendance !== 'Online');
+    const staff = parseFixedPeople(((data && data.config) || {}).register_fixed_people);
+    const picks = loadStaffPicks();
+    const chosen = new Set(picks[m.id] || picks._last || []);
+
+    $('#registerSummary').textContent = 'ผู้ตอบรับเข้าร่วม On-site ' + onsite.length + ' คน' +
+      (people.length > onsite.length ? ' · Online ' + (people.length - onsite.length) + ' คน (แยกแผ่นงาน)' : '') +
+      (staff.length ? ' · ติ๊กเจ้าหน้าที่ที่จะใส่เพิ่มในทะเบียนลงนาม รายคนหรือทั้งกลุ่ม' : '');
+    const box = $('#staffGroups');
+    box.textContent = '';
+    $('#staffEmpty').hidden = staff.length > 0;
+    $('#staffTools').hidden = !staff.length;
+
+    const groups = new Map();
+    staff.forEach((f) => {
+      if (!groups.has(f.group)) groups.set(f.group, []);
+      groups.get(f.group).push(f);
+    });
+    groups.forEach((list, gname) => {
+      const gBox = el('input', { type: 'checkbox', class: 'staff-group-box', 'aria-label': 'เลือกทั้งกลุ่ม ' + gname });
+      const items = list.map((f) => {
+        const cb = el('input', { type: 'checkbox', value: staffKey(f) });
+        cb.checked = chosen.has(cb.value);
+        cb._staff = f;
+        const already = onsite.some((p) => respondedAs(f, p));
+        const parts = [el('span', { class: 'staff-name', text: (f.first + ' ' + f.last_name).trim() })];
+        if (already) parts.push(el('span', { class: 'pill att-onsite', text: 'ตอบรับแล้ว' }));
+        if (f.position) parts.push(el('span', { class: 'staff-pos', text: f.position.replace(/\n/g, ' ') }));
+        return el('label', { class: 'staff-item' }, [cb, el('span', { class: 'staff-text' }, parts)]);
+      });
+      const fs = el('fieldset', { class: 'staff-group' }, [
+        el('legend', {}, [
+          el('label', { class: 'staff-group-head' }, [
+            gBox, el('span', { text: gname }), el('span', { class: 'chip-n', text: list.length + ' คน' }),
+          ]),
+        ]),
+        el('div', { class: 'staff-list' }, items),
+      ]);
+      gBox.addEventListener('change', () => {
+        $$('.staff-list input', fs).forEach((c) => { c.checked = gBox.checked; });
+        syncStaffDialog();
+      });
+      box.append(fs);
+    });
+    syncStaffDialog();
+    $('#registerDialog').showModal();
+  }
+
+  /** ช่องติ๊กของกลุ่ม: ครบ = ติ๊ก, บางคน = ขีด (indeterminate) และนับจำนวนที่เลือก */
+  function syncStaffDialog() {
+    let total = 0;
+    $$('#staffGroups .staff-group').forEach((fs) => {
+      const boxes = $$('.staff-list input', fs);
+      const on = boxes.filter((c) => c.checked).length;
+      const g = $('.staff-group-box', fs);
+      g.checked = on === boxes.length && on > 0;
+      g.indeterminate = on > 0 && on < boxes.length;
+      total += on;
+    });
+    $('#staffCount').textContent = $$('#staffGroups .staff-group').length ? 'เลือกเจ้าหน้าที่ ' + total + ' คน' : '';
+  }
+
+  function setAllStaff(on) {
+    $$('#staffGroups input[type="checkbox"]').forEach((c) => { c.checked = on; });
+    syncStaffDialog();
+  }
+
+  async function downloadRegister(e) {
+    e.preventDefault();
+    if (!currentResponses) return;
+    const m = currentResponses.meeting;
+    const people = currentResponses.objects.filter((r) => r.attendance && r.attendance !== 'ไม่เข้าร่วม');
+    const picked = $$('#staffGroups .staff-list input').filter((c) => c.checked);
+    const staff = picked.map((c) => c._staff);
+    if (!people.length && !staff.length) {
+      toast('ยังไม่มีผู้ตอบเข้าร่วม และยังไม่ได้เลือกเจ้าหน้าที่ จึงยังไม่มีรายชื่อสำหรับทะเบียน', true);
       return;
     }
-    await withBusy(e.currentTarget, async () => {
+    saveStaffPicks(m.id, picked.map((c) => c.value));
+    await withBusy($('#registerGo'), async () => {
       try {
         if (!window.ExcelJS) await loadScript('/vendor/exceljs.min.js', 'โหลดตัวสร้างไฟล์ Excel ไม่สำเร็จ กรุณาลองใหม่');
         const cfg = (data && data.config) || {};
-        const wb = buildRegisterWorkbook(m, people, parseFixedPeople(cfg.register_fixed_people), cfg.default_division);
+        const wb = buildRegisterWorkbook(m, people, staff, cfg.default_division);
         const buf = await wb.xlsx.writeBuffer();
         const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
         const a = el('a', { href: URL.createObjectURL(blob), download: 'ทะเบียนลงนาม-' + m.id + '.xlsx' });
@@ -1059,6 +1157,7 @@
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        $('#registerDialog').close();
       } catch (ex) {
         toast(ex.message || 'สร้างไฟล์ไม่สำเร็จ', true);
       }
@@ -1094,24 +1193,39 @@
   }
 
   /**
-   * "รายชื่อที่ใส่ในทะเบียนลงนามเสมอ" จากตั้งค่าทั่วไป: คนละย่อหน้า
+   * "รายชื่อเจ้าหน้าที่" จากตั้งค่าทั่วไป: บรรทัด [ชื่อกลุ่ม] เริ่มกลุ่มใหม่ · คนละย่อหน้า
    * บรรทัดแรก = คำนำหน้า+ชื่อ นามสกุล (คำสุดท้ายคือนามสกุล) · บรรทัดถัดไป = ตำแหน่ง
+   * รายชื่อก่อนบรรทัดกลุ่มแรก (รูปแบบเดิม) อยู่กลุ่ม "ไม่ระบุกลุ่ม"
    */
+  const NO_GROUP = 'ไม่ระบุกลุ่ม';
   function parseFixedPeople(text) {
-    return String(text || '').replace(/\r/g, '').split(/\n\s*\n/).map((block) => {
-      const lines = block.split('\n').map((s) => s.trim()).filter(Boolean);
-      if (!lines.length) return null;
+    const out = [];
+    let group = NO_GROUP;
+    let block = [];
+    const flush = () => {
+      const lines = block;
+      block = [];
+      if (!lines.length) return;
       const parts = lines[0].split(/\s+/);
       const last = parts.length > 1 ? parts.pop() : '';
-      return { first: parts.join(' '), last_name: last, position: lines.slice(1).join('\n'), fixed: true };
-    }).filter(Boolean);
+      out.push({ first: parts.join(' '), last_name: last, position: lines.slice(1).join('\n'), group, fixed: true });
+    };
+    String(text || '').replace(/\r/g, '').split('\n').forEach((raw) => {
+      const line = raw.trim();
+      const head = line.match(/^\[(.+)\]$/);
+      if (head) { flush(); group = head[1].trim() || NO_GROUP; }
+      else if (!line) flush();
+      else block.push(line);
+    });
+    flush();
+    return out;
   }
 
   const nameKey = (s) => String(s || '').replace(/\s+/g, '');
 
   function buildRegisterWorkbook(m, people, fixed, defaultDivision) {
     const wb = new window.ExcelJS.Workbook();
-    m = Object.assign({}, m, { _fixed: fixed || [], _fixedUnit: String(defaultDivision || m.organizer_division || '').trim() });
+    m = Object.assign({}, m, { _fixed: fixed || [], _fixedUnit: String(m.organizer_division || defaultDivision || '').trim() });
     wb.creator = (m.organizer_division || 'กรมอนามัย');
     wb.created = new Date();
     const onsite = people.filter((r) => r.attendance !== 'Online');
@@ -1181,15 +1295,11 @@
     let r = 6;
     let n = 0;
     const division = String(m.organizer_division || '').trim();
-    // รายชื่อที่ใส่เสมอ (ผู้บริหาร) ขึ้นต้นกลุ่มกองผู้จัด เฉพาะแผ่นงานลงนาม และเฉพาะประชุมที่กองตั้งต้นเป็นผู้จัด
+    // เจ้าหน้าที่ที่ติ๊กเลือกตอนพิมพ์ ขึ้นต้นกลุ่มกองผู้จัด เฉพาะแผ่นงานลงนาม (เรียงตามลำดับในตั้งค่า)
     // ถ้าคนนั้นกรอกแบบตอบรับเองด้วย ใช้ชื่อ/ตำแหน่งจากการตั้งค่า (ทางการกว่า) และไม่ขึ้นซ้ำ
     const fixedUnit = m._fixedUnit;
-    const useFixed = withSign && m._fixed.length && fixedUnit && (!division || division === fixedUnit);
-    const sameAs = (f, p) => {
-      const k = nameKey(String(p.first_name || '') + String(p.last_name || ''));
-      return !!k && nameKey(f.first + f.last_name).endsWith(k);
-    };
-    const body = useFixed ? rows.filter((p) => !m._fixed.some((f) => sameAs(f, p))) : rows;
+    const useFixed = withSign && m._fixed.length && fixedUnit;
+    const body = useFixed ? rows.filter((p) => !m._fixed.some((f) => respondedAs(f, p))) : rows;
     const groups = groupByUnit(body, useFixed ? fixedUnit : division);
     if (useFixed) {
       let g = groups.find(([u]) => u === fixedUnit);
@@ -1332,7 +1442,13 @@
     $('#copyInviteBtn').addEventListener('click', () => copyText($('#inviteText').value, 'คัดลอกข้อความแล้ว'));
     $('#backToListBtn').addEventListener('click', () => showMeetingView('list'));
     $('#csvBtn').addEventListener('click', downloadCsv);
-    $('#registerBtn').addEventListener('click', downloadRegister);
+    $('#registerBtn').addEventListener('click', openRegisterDialog);
+    $('#registerForm').addEventListener('submit', downloadRegister);
+    $('#registerForm').addEventListener('change', syncStaffDialog);
+    $('#registerClose').addEventListener('click', () => $('#registerDialog').close());
+    $('#registerCancel').addEventListener('click', () => $('#registerDialog').close());
+    $('#staffAllBtn').addEventListener('click', () => setAllStaff(true));
+    $('#staffNoneBtn').addEventListener('click', () => setAllStaff(false));
     $('#refreshMeetingsBtn').addEventListener('click', refreshMeetings);
     $('#refreshRespBtn').addEventListener('click', refreshResponses);
     $('#respSearch').addEventListener('input', (e) => { respView.query = e.target.value; renderRespRows(); });

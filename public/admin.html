@@ -287,9 +287,9 @@
           <label class="field">ระยะเวลาเก็บข้อมูล PDPA (ปี)<input type="number" name="pdpa_retention_years" min="1" max="20"></label>
           <label class="field wide">ลิงก์นโยบายคุ้มครองข้อมูลส่วนบุคคล<input name="pdpa_policy_url"></label>
           <label class="field wide">ที่อยู่เว็บแบบตอบรับ (ใช้สร้างลิงก์ในชีต)<input name="site_url"></label>
-          <label class="field wide">รายชื่อที่ใส่ในทะเบียนลงนามเสมอ
-            <textarea name="register_fixed_people" rows="8" placeholder="นางสมใจ ใจดี&#10;ผู้อำนวยการ&#10;&#10;นายสมชาย รักงาน&#10;นักวิชาการสาธารณสุขชำนาญการพิเศษ"></textarea>
-            <span class="hint-inline">ขึ้นต้นกลุ่มกองผู้จัดในไฟล์ทะเบียนลงนาม (Excel) ทุกประชุม โดยไม่ต้องกรอกแบบตอบรับ · คนละย่อหน้า (เว้นบรรทัดคั่น) บรรทัดแรกเป็นคำนำหน้า+ชื่อ นามสกุล บรรทัดถัดไปเป็นตำแหน่ง ขึ้นบรรทัดใหม่ได้ · ถ้าคนนั้นกรอกแบบตอบรับเองด้วย จะไม่ขึ้นซ้ำ</span>
+          <label class="field wide">รายชื่อเจ้าหน้าที่ (เลือกใส่ในทะเบียนลงนาม)
+            <textarea name="register_fixed_people" rows="12" placeholder="[ผู้บริหาร]&#10;นางสมใจ ใจดี&#10;ผู้อำนวยการ&#10;&#10;[กลุ่มพยากรณ์สุขภาพ]&#10;นายสมชาย รักงาน&#10;นักวิชาการสาธารณสุขชำนาญการพิเศษ&#10;&#10;น.ส.สมหญิง ตั้งใจ&#10;นักวิชาการสาธารณสุขปฏิบัติการ"></textarea>
+            <span class="hint-inline">ตอนกด <b>ทะเบียนลงนาม (Excel)</b> จะมีช่องติ๊กให้เลือกเจ้าหน้าที่รายคนหรือทั้งกลุ่ม แล้วขึ้นต้นกลุ่มกองผู้จัดในทะเบียน โดยไม่ต้องกรอกแบบตอบรับ · บรรทัด <b>[ชื่อกลุ่ม]</b> เริ่มกลุ่มใหม่ · คนละย่อหน้า (เว้นบรรทัดคั่น) บรรทัดแรกเป็นคำนำหน้า+ชื่อ นามสกุล บรรทัดถัดไปเป็นตำแหน่ง ขึ้นบรรทัดใหม่ได้ · ถ้าคนนั้นกรอกแบบตอบรับเองด้วย จะไม่ขึ้นซ้ำ</span>
           </label>
           <label class="field wide">อีเมลผู้ดูแล (บัญชี Google หนึ่งบรรทัดต่อหนึ่งคน)
             <textarea name="admin_emails" rows="4" placeholder="name@anamai.mail.go.th"></textarea>
@@ -370,6 +370,30 @@
         <div class="edit-foot">
           <button class="btn ghost" type="button" id="editRespCancel">ยกเลิก</button>
           <button class="btn primary" type="submit" id="editRespSave">บันทึกการแก้ไข</button>
+        </div>
+      </form>
+    </dialog>
+    <!-- พิมพ์ทะเบียนลงนาม: เลือกเจ้าหน้าที่ที่จะใส่เพิ่ม (รายคนหรือทั้งกลุ่ม) -->
+    <dialog class="help-dialog edit-dialog staff-dialog" id="registerDialog" aria-labelledby="registerTitle">
+      <form id="registerForm" method="dialog" novalidate>
+        <div class="help-head">
+          <p class="help-eyebrow">พิมพ์ทะเบียนลงนาม (Excel)</p>
+          <h2 id="registerTitle">เลือกเจ้าหน้าที่ที่จะใส่ในทะเบียน</h2>
+          <button type="button" class="help-close" id="registerClose" aria-label="ปิด">×</button>
+        </div>
+        <div class="help-body edit-body">
+          <p class="hint" id="registerSummary"></p>
+          <div class="staff-tools" id="staffTools">
+            <button class="btn ghost small" type="button" id="staffAllBtn">เลือกทั้งหมด</button>
+            <button class="btn ghost small" type="button" id="staffNoneBtn">ไม่เลือก</button>
+          </div>
+          <div class="staff-groups" id="staffGroups"></div>
+          <p class="hint" id="staffEmpty" hidden>ยังไม่มีรายชื่อเจ้าหน้าที่ เพิ่มได้ที่แท็บ <b>ตั้งค่าทั่วไป</b> &gt; รายชื่อเจ้าหน้าที่ · กดสร้างไฟล์ได้เลยถ้าต้องการเฉพาะผู้ตอบรับ</p>
+        </div>
+        <div class="edit-foot">
+          <span class="staff-count" id="staffCount"></span>
+          <button class="btn ghost" type="button" id="registerCancel">ยกเลิก</button>
+          <button class="btn primary" type="submit" id="registerGo">สร้างไฟล์ Excel</button>
         </div>
       </form>
     </dialog>

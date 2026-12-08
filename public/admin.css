@@ -486,3 +486,30 @@ body.admin-busy .btn:not(.is-busy) { cursor: progress; }
 
 /* ปุ่มจัดการรายชื่อ */
 #responseTable td.row-actions { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+
+/* พิมพ์ทะเบียนลงนาม: เลือกเจ้าหน้าที่รายคน / ทั้งกลุ่ม */
+.staff-dialog { width: min(640px, calc(100vw - 24px)); }
+.staff-tools { display: flex; gap: 8px; margin: 4px 0 12px; }
+.staff-groups { display: grid; gap: 12px; }
+.staff-group { margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.staff-group legend { display: contents; }
+.staff-group-head {
+  display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+  background: var(--primary-wash); font-weight: 600; cursor: pointer;
+  border-bottom: 1px solid var(--line);
+}
+.staff-group-head .chip-n { margin-left: auto; font-weight: 400; }
+.staff-list { display: grid; }
+.staff-item {
+  display: flex; align-items: flex-start; gap: 10px; padding: 9px 14px 9px 34px; cursor: pointer;
+}
+.staff-item + .staff-item { border-top: 1px solid var(--line); }
+.staff-item:hover { background: var(--surface-2); }
+.staff-group input[type="checkbox"] { width: 18px; height: 18px; margin: 3px 0 0; flex: none; accent-color: var(--primary); }
+.staff-group-head input[type="checkbox"] { margin: 0; }
+.staff-text { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
+.staff-name { font-weight: 500; }
+.staff-pos { flex-basis: 100%; font-size: .86rem; color: var(--ink-3); }
+.staff-text .pill { font-size: .75rem; }
+.staff-count { margin-right: auto; align-self: center; color: var(--ink-2); font-size: .92rem; }
+@media (max-width: 520px) { .staff-item { padding-left: 14px; } }

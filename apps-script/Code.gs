@@ -798,7 +798,7 @@ function setup() {
     ['google_client_id', '', 'OAuth Client ID (Web) จาก Google Cloud Console สำหรับปุ่ม Sign in with Google ในหน้าผู้ดูแล'],
     ['default_division', DEFAULT_DIVISION, 'ชื่อกองผู้จัดที่เติมให้อัตโนมัติเมื่อเพิ่มประชุมใหม่'],
     ['reply_to_email', '', 'อีเมลที่รับการตอบกลับจากผู้เข้าร่วม (ว่าง = ตอบกลับไปที่บัญชีเจ้าของ Apps Script)'],
-    ['register_fixed_people', REGISTER_FIXED_DEFAULT, 'รายชื่อที่ใส่ในทะเบียนลงนามทุกครั้ง (คนละย่อหน้า: บรรทัดแรกชื่อ-สกุล บรรทัดถัดไปตำแหน่ง)'],
+    ['register_fixed_people', REGISTER_FIXED_DEFAULT, 'รายชื่อเจ้าหน้าที่ที่เลือกใส่ในทะเบียนลงนามตอนพิมพ์ ([ชื่อกลุ่ม] เริ่มกลุ่มใหม่ · คนละย่อหน้า: บรรทัดแรกชื่อ-สกุล บรรทัดถัดไปตำแหน่ง)'],
     ['admin_emails', owner, 'อีเมล Google ของผู้ดูแล คั่นด้วยจุลภาค (แก้ได้จากหน้าผู้ดูแล แท็บตั้งค่าทั่วไป)'],
   ].forEach(function (row) {
     if (have.indexOf(row[0]) < 0) cfg.appendRow(row);
@@ -816,8 +816,8 @@ function setup() {
 const CONFIG_KEYS = ['site_url', 'contact_phone', 'pdpa_retention_years', 'pdpa_policy_url', 'org_name', 'email_sender_name', 'meeting_id_prefix', 'admin_emails', 'default_division', 'reply_to_email', 'register_fixed_people'];
 
 /**
- * ผู้บริหาร/ผู้ที่ใส่ในทะเบียนลงนามทุกครั้ง (ไม่ต้องกรอกแบบตอบรับ) ขึ้นต้นกลุ่มกองผู้จัด
- * รูปแบบ: คนละย่อหน้า บรรทัดแรก = คำนำหน้า+ชื่อ นามสกุล บรรทัดถัดไป = ตำแหน่ง (หลายบรรทัดได้)
+ * รายชื่อเจ้าหน้าที่ (ไม่ต้องกรอกแบบตอบรับ) ผู้ดูแลติ๊กเลือกรายคน/ทั้งกลุ่มตอนพิมพ์ทะเบียนลงนาม ขึ้นต้นกลุ่มกองผู้จัด
+ * รูปแบบ: บรรทัด [ชื่อกลุ่ม] เริ่มกลุ่มใหม่ · คนละย่อหน้า บรรทัดแรก = คำนำหน้า+ชื่อ นามสกุล บรรทัดถัดไป = ตำแหน่ง (หลายบรรทัดได้)
  * แก้ได้ที่หน้าผู้ดูแล > ตั้งค่าทั่วไป
  */
 const REGISTER_FIXED_DEFAULT = [
