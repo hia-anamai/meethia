@@ -290,16 +290,24 @@ body.admin-busy .btn:not(.is-busy) { cursor: progress; }
 .kv dt { color: var(--ink-3); font-size: .9rem; }
 .kv dd { margin: 0; word-break: break-word; }
 .kv dd.pre { white-space: pre-line; }
+/* คำถามยาว: คำถามเต็มบรรทัด คำตอบอยู่ข้างล่างในกรอบอ่อน */
+.kv.stacked { grid-template-columns: 1fr; gap: 0; }
+.kv.stacked dt { margin-top: 10px; font-size: .88rem; color: var(--ink-2); }
+.kv.stacked dt:first-child { margin-top: 0; }
+.kv.stacked dd { margin-top: 4px; padding: 8px 12px; border-radius: 10px; background: var(--surface-2); }
 .drawer-foot {
-  display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+  display: flex; gap: 10px; align-items: center;
   padding: 14px 22px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line);
 }
-.drawer-foot .btn.danger { margin-left: auto; }
+.drawer-foot .btn { white-space: nowrap; }
+.drawer-foot .drawer-del { margin-left: auto; flex: none; }
 .drawer-spacer { flex: 1; }
 @media (max-width: 520px) {
   .resp-drawer { width: 100vw; }
-  .kv { grid-template-columns: 1fr; gap: 0; }
-  .kv dt { margin-top: 8px; }
+  .kv:not(.stacked) { grid-template-columns: 1fr; gap: 0; }
+  .kv:not(.stacked) dt { margin-top: 8px; }
+  .drawer-foot { gap: 8px; padding-left: 16px; padding-right: 16px; }
+  .drawer-foot .btn:not(.drawer-del) { flex: 1 1 0; justify-content: center; padding-left: 10px; padding-right: 10px; font-size: .92rem; }
 }
 
 /* แก้ไขข้อมูลผู้ตอบ */

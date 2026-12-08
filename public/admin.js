@@ -87,6 +87,13 @@
     return d + ' ' + MONTHS_SHORT[m - 1] + ' ' + String(y + 543).slice(2);
   }
 
+  /** "2026-11-20 10:12" → "20 พ.ย. 69 เวลา 10:12 น." */
+  function thaiStamp(v) {
+    const m = String(v || '').match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/);
+    if (!m) return String(v || '');
+    return shortDate(m[1]) + ' เวลา ' + m[2] + ':' + m[3] + ' น.';
+  }
+
   // คอลัมน์ที่เป็นวันที่อย่างเดียว (ไม่มีเวลา): ตัดเวลา 00:00 ที่ติดมาจากเซลล์วันที่ในชีตออก
   const DATE_ONLY = ['check_in', 'check_out'];
 
@@ -737,10 +744,11 @@
 
     const body = $('#respDrawerBody');
     body.innerHTML = '';
-    const section = (title, items) => {
+    // stacked: ป้ายอยู่บรรทัดบนเต็มความกว้าง ค่าอยู่ข้างล่าง (ใช้กับคำถามที่ยาว)
+    const section = (title, items, stacked) => {
       const rows = items.filter(([, v]) => hasValue(v) || v === 0);
       if (!rows.length) return;
-      body.append(el('h3', { text: title }), el('dl', { class: 'kv' }, rows.flatMap(([k, v, cls]) => [
+      body.append(el('h3', { text: title }), el('dl', { class: 'kv' + (stacked ? ' stacked' : '') }, rows.flatMap(([k, v, cls]) => [
         el('dt', { text: k }), el('dd', { class: cls || '', text: String(v) }),
       ])));
     };
@@ -763,9 +771,12 @@
         ['ประเภทห้อง', r.room_type], ['ผู้พักร่วม', r.roommate], ['การเดินทาง', r.travel], ['หมายเหตุที่พัก', r.lodging_note, 'pre'],
       ]);
     }
-    const answers = questionTitles(m, [r]).map((q) => [q, answerOf(r, q) || '-', 'pre']);
-    if (answers.length && r.attendance !== 'ไม่เข้าร่วม') section('คำถามเพิ่มเติม', answers);
-    section('บันทึก', [['ตอบครั้งแรก', r.submitted_at], ['แก้ไขล่าสุด', r.updated_at]]);
+    const answers = questionTitles(m, [r]).map((q) => [q, answerOf(r, q) || '(ไม่ได้ตอบ)', 'pre']);
+    if (answers.length && r.attendance !== 'ไม่เข้าร่วม') section('คำถามเพิ่มเติม', answers, true);
+    section('บันทึก', [
+      ['ตอบครั้งแรก', thaiStamp(r.submitted_at)],
+      ['แก้ไขล่าสุด', r.updated_at && r.updated_at !== r.submitted_at ? thaiStamp(r.updated_at) : ''],
+    ]);
 
     const foot = $('#respDrawerFoot');
     foot.innerHTML = '';
@@ -773,7 +784,7 @@
       el('button', { class: 'btn primary', type: 'button', text: 'แก้ไขข้อมูล', onclick: () => { closeRespDrawer(); openRespEditor(m, r); } }),
       r.attendance === 'ไม่เข้าร่วม' ? el('span', { class: 'drawer-spacer' })
         : el('button', { class: 'btn ghost', type: 'button', text: 'เปลี่ยนเป็นไม่เข้าร่วม', onclick: (e) => manageResponse(e, 'setAbsent', m, r) }),
-      el('button', { class: 'btn danger', type: 'button', text: 'ลบ', onclick: (e) => manageResponse(e, 'deleteResponse', m, r) }),
+      el('button', { class: 'btn danger small drawer-del', type: 'button', text: 'ลบ', title: 'ลบรายชื่อนี้ถาวร', 'aria-label': 'ลบรายชื่อนี้ถาวร', onclick: (e) => manageResponse(e, 'deleteResponse', m, r) }),
     );
     const d = $('#respDrawer');
     if (!d.open) d.showModal();
