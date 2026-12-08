@@ -874,6 +874,7 @@ function adminOp_(b, auth) {
       case 'sendOnlineInfo': return adminSendOnlineInfo_(String(b.id || '').trim());
       case 'setAbsent': return adminSetAbsent_(String(b.id || '').trim(), String(b.email || ''), auth.email);
       case 'deleteResponse': return adminDeleteResponse_(String(b.id || '').trim(), String(b.email || ''), auth.email);
+      case 'updateResponse': return adminUpdateResponse_(String(b.id || '').trim(), String(b.email || ''), b.values, auth.email);
       case 'saveLists': return adminSaveLists_(b.lists || {});
       case 'saveUnits': return adminSaveUnits_(b.units || []);
       case 'saveConfig': return adminSaveConfig_(b.values || {}, auth.email);
@@ -1122,13 +1123,17 @@ function adminDeleteMeeting_(id) {
 }
 
 function adminResponses_(id) {
-  const fmt = function (v) {
-    if (Object.prototype.toString.call(v) === '[object Date]') return Utilities.formatDate(v, tz_(), 'yyyy-MM-dd HH:mm');
+  // วันเข้าพัก/วันออก ชีตแปลงเป็นเซลล์วันที่ ส่งออกเป็นวันที่อย่างเดียว (ไม่มีเวลา)
+  const dateOnly = ['check_in', 'check_out'];
+  const fmt = function (v, h) {
+    if (Object.prototype.toString.call(v) === '[object Date]') {
+      return Utilities.formatDate(v, tz_(), dateOnly.indexOf(h) >= 0 ? 'yyyy-MM-dd' : 'yyyy-MM-dd HH:mm');
+    }
     return v == null ? '' : String(v);
   };
   const rows = readTable_(SHEET.RESPONSES)
     .filter(function (r) { return String(r.meeting_id).trim() === id; })
-    .map(function (r) { return RESPONSE_HEADERS.map(function (h) { return fmt(r[h]); }); });
+    .map(function (r) { return RESPONSE_HEADERS.map(function (h) { return fmt(r[h], h); }); });
   return { ok: true, headers: RESPONSE_HEADERS, rows: rows };
 }
 
@@ -1161,6 +1166,83 @@ function adminSetAbsent_(id, email, adminEmail) {
     if (col > 0) sh.getRange(r._row, col).setValue(updates[h] instanceof Date ? updates[h] : safeCell_(updates[h]));
   });
   console.log('setAbsent', id, email, 'by', adminEmail);
+  return { ok: true };
+}
+
+/**
+ * ผู้ดูแลแก้ไขข้อมูลผู้ตอบ เช่น เปลี่ยนรูปแบบการเข้าร่วม แก้ชื่อ/ตำแหน่ง/อาหาร/ที่พัก
+ * ตรวจน้อยกว่าฝั่งผู้ตอบ (ผู้ดูแลอาจกรอกแทนจากโทรศัพท์) แต่ยังกันค่าผิดรูปแบบ และกันที่นั่ง On-site เกิน
+ * อีเมลเปลี่ยนไม่ได้ เพราะเป็นตัวระบุผู้ตอบในประชุมนั้น
+ */
+function adminUpdateResponse_(id, email, v, adminEmail) {
+  const r = findResponse_(id, email);
+  if (!r) return { ok: false, error: 'ไม่พบรายชื่อนี้ (อาจถูกลบหรือแก้ไขไปแล้ว)' };
+  const meeting = getMeeting_(id);
+  if (!meeting) return { ok: false, error: 'ไม่พบการประชุม' };
+  const m = publicMeeting_(meeting);
+  v = v || {};
+
+  const d = {
+    prefix: clean_(v.prefix, 40),
+    first_name: clean_(v.first_name, 80),
+    last_name: clean_(v.last_name, 80),
+    position: clean_(v.position, 300),
+    unit: clean_(v.unit, 200),
+    province: clean_(v.province, 60),
+    phone: clean_(v.phone, 20).replace(/[^0-9]/g, ''),
+    attendance: clean_(v.attendance, 20),
+    food: '', allergy: '', absence_note: clean_(v.absence_note, 500),
+    need_lodging: '', check_in: '', check_out: '', room_type: '', roommate: '', travel: '', lodging_note: '',
+  };
+  if (!d.first_name || !d.last_name) return { ok: false, error: 'กรุณากรอกชื่อและนามสกุล' };
+  if (d.province && PROVINCES.indexOf(d.province) < 0) return { ok: false, error: 'จังหวัดไม่ถูกต้อง' };
+  if (d.phone && !/^0\d{8,9}$/.test(d.phone)) return { ok: false, error: 'เบอร์โทรศัพท์ต้องเป็นตัวเลข 9–10 หลัก ขึ้นต้นด้วย 0' };
+  if ([ATTEND.ONSITE, ATTEND.ONLINE, ATTEND.NO].indexOf(d.attendance) < 0) return { ok: false, error: 'กรุณาเลือกรูปแบบการเข้าร่วม' };
+
+  if (d.attendance === ATTEND.ONSITE) {
+    d.food = clean_(v.food, 80);
+    d.allergy = clean_(v.allergy, 200);
+    // ที่นั่ง On-site: นับคนอื่นที่เป็น On-site อยู่แล้ว (ไม่นับตัวเอง)
+    const cap = Number(meeting.capacity || 0);
+    if (cap > 0 && r.attendance !== ATTEND.ONSITE) {
+      const taken = readTable_(SHEET.RESPONSES).filter(function (x) {
+        return String(x.meeting_id).trim() === id && x.attendance === ATTEND.ONSITE && x._row !== r._row;
+      }).length;
+      if (taken >= cap) return { ok: false, error: 'ที่นั่ง On-site เต็มแล้ว (' + cap + ' ที่) เพิ่มจำนวนที่นั่งในหน้าแก้ไขการประชุมก่อน' };
+    }
+  }
+  if (d.attendance === ATTEND.ONSITE && m.type === 'workshop') {
+    d.need_lodging = clean_(v.need_lodging, 20);
+    if (d.need_lodging && ['ต้องการ', 'ไม่ต้องการ', 'ไม่พักค้าง'].indexOf(d.need_lodging) < 0) return { ok: false, error: 'ความต้องการที่พักไม่ถูกต้อง' };
+    d.travel = clean_(v.travel, 300);
+    d.lodging_note = clean_(v.lodging_note, 500);
+    if (d.need_lodging === 'ต้องการ') {
+      d.check_in = clean_(v.check_in, 10);
+      d.check_out = clean_(v.check_out, 10);
+      d.room_type = clean_(v.room_type, 60);
+      d.roommate = d.room_type === 'พักคู่' ? clean_(v.roommate, 120) : '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d.check_in) || !/^\d{4}-\d{2}-\d{2}$/.test(d.check_out)) return { ok: false, error: 'กรุณาระบุวันเข้าพักและวันออก' };
+      if (d.check_out <= d.check_in) return { ok: false, error: 'วันออกต้องอยู่หลังวันเข้าพัก' };
+      if (d.room_type && ROOM_TYPES.indexOf(d.room_type) < 0) return { ok: false, error: 'ประเภทห้องพักไม่ถูกต้อง' };
+    }
+  }
+
+  // คำถามเพิ่มเติม: แก้คำตอบตามคำถามปัจจุบันของประชุม (ไม่บังคับตอบเมื่อผู้ดูแลแก้)
+  if (Array.isArray(v.custom_answers) && m.questions.length && d.attendance !== ATTEND.NO) {
+    d.custom_answers = JSON.stringify(m.questions.map(function (q, i) {
+      return { q: q.q, a: q.long ? cleanNote_(v.custom_answers[i]).slice(0, 1000) : clean_(v.custom_answers[i], 300) };
+    }));
+  }
+
+  const sh = ss_().getSheetByName(SHEET.RESPONSES);
+  ensureHeaders_(sh, RESPONSE_HEADERS);
+  d.updated_at = new Date();
+  Object.keys(d).forEach(function (h) {
+    const col = RESPONSE_HEADERS.indexOf(h) + 1;
+    if (col > 0) sh.getRange(r._row, col).setValue(d[h] instanceof Date ? d[h] : safeCell_(d[h]));
+  });
+  if (d.unit !== r.unit) invalidateUnits_(d.unit);
+  console.log('updateResponse', id, email, 'by', adminEmail);
   return { ok: true };
 }
 

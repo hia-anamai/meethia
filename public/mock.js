@@ -167,6 +167,20 @@ window.MOCK_API = (function () {
           ok: true, headers: HEADERS,
           rows: responses.filter((r) => r.meeting_id === b.id).map((r) => HEADERS.map((h) => r[h] || '')),
         };
+      case 'updateResponse': {
+        const r = responses.find((x) => x.meeting_id === b.id && x.email === b.email);
+        if (!r) return { ok: false, error: 'ไม่พบรายชื่อนี้ (อาจถูกลบหรือแก้ไขไปแล้ว)' };
+        const v = b.values || {};
+        if (!v.first_name || !v.last_name) return { ok: false, error: 'กรุณากรอกชื่อและนามสกุล' };
+        Object.assign(r, v, { updated_at: new Date().toISOString().slice(0, 16).replace('T', ' ') });
+        if (v.attendance !== 'On-site') Object.assign(r, { food: '', allergy: '', need_lodging: '', check_in: '', check_out: '', room_type: '', roommate: '', travel: '', lodging_note: '' });
+        const qs = (meetings[b.id] && meetings[b.id].questions) || [];
+        if (qs.length && Array.isArray(v.custom_answers) && v.attendance !== 'ไม่เข้าร่วม') {
+          r.custom_answers = JSON.stringify(qs.map((q, i) => ({ q: q.q, a: v.custom_answers[i] || '' })));
+        }
+        delete r.values;
+        return { ok: true };
+      }
       case 'setAbsent':
       case 'deleteResponse': {
         const i = responses.findIndex((r) => r.meeting_id === b.id && r.email === b.email);

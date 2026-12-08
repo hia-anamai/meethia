@@ -211,6 +211,17 @@ body.admin-busy .btn:not(.is-busy) { cursor: progress; }
 
 .data td.answer { white-space: pre-line; min-width: 200px; }
 
+/* แก้ไขข้อมูลผู้ตอบ */
+.edit-dialog { width: min(720px, calc(100vw - 24px)); max-height: min(90vh, 900px); }
+.edit-dialog form { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.edit-body { flex: 1; min-height: 0; }
+.edit-body .grid { margin-bottom: 14px; }
+.edit-body h3 { margin: 8px 0 10px; font-size: 1rem; }
+.edit-foot {
+  display: flex; justify-content: flex-end; gap: 10px;
+  padding: 14px 22px; border-top: 1px solid var(--line); background: var(--surface);
+}
+
 /* คำถามเพิ่มเติม */
 .q-list { display: grid; gap: 10px; margin: 4px 0 12px; }
 .q-list:empty { display: none; }

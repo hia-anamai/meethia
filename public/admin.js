@@ -609,6 +609,7 @@
       rows.forEach((r, i) => {
         const absent = r.attendance === 'ไม่เข้าร่วม';
         const actions = el('td', { class: 'row-actions' }, [
+          el('button', { class: 'btn ghost small', type: 'button', text: 'แก้ไข', onclick: () => openRespEditor(m, r) }),
           absent ? el('span', { class: 'pill closed', text: 'ไม่เข้าร่วม' })
             : el('button', { class: 'btn ghost small', type: 'button', text: 'ไม่เข้าร่วม', onclick: (e) => manageResponse(e, 'setAbsent', m, r) }),
           el('button', { class: 'btn danger small', type: 'button', text: 'ลบ', onclick: (e) => manageResponse(e, 'deleteResponse', m, r) }),
@@ -646,6 +647,111 @@
 
   function questionColumns(m, objects) {
     return questionTitles(m, objects).map((q) => [q, (r) => answerOf(r, q), 'answer']);
+  }
+
+  /* ------------------------------------------------ แก้ไขข้อมูลผู้ตอบ */
+
+  let editingResp = null; // { meeting, row }
+
+  const EDIT_FIELDS = ['prefix', 'first_name', 'last_name', 'position', 'unit', 'province', 'phone', 'attendance',
+    'food', 'allergy', 'need_lodging', 'room_type', 'check_in', 'check_out', 'roommate', 'travel', 'lodging_note', 'absence_note'];
+
+  function fillOptions(sel, values, current, placeholder) {
+    sel.innerHTML = '';
+    if (placeholder != null) sel.append(el('option', { value: '', text: placeholder }));
+    const list = values.slice();
+    if (current && !list.includes(current)) list.unshift(current);
+    list.forEach((v) => sel.append(el('option', { value: v, text: v })));
+    sel.value = current || '';
+  }
+
+  function openRespEditor(m, r) {
+    if (isBusy()) return;
+    editingResp = { meeting: m, row: r };
+    const f = $('#editRespForm');
+    f.reset();
+    $('#editRespTitle').textContent = (r.prefix || '') + r.first_name + ' ' + r.last_name;
+    $('#editRespEmail').textContent = 'อีเมล ' + r.email + ' (แก้ไม่ได้ ใช้ระบุผู้ตอบ) · ' + m.name;
+    $('#editRespError').hidden = true;
+
+    const mode = m.attend_mode || (m.type === 'workshop' ? 'onsite' : 'hybrid');
+    const att = [];
+    if (mode !== 'online') att.push('On-site');
+    if (mode !== 'onsite') att.push('Online');
+    att.push('ไม่เข้าร่วม');
+    fillOptions(f.elements.attendance, att, r.attendance);
+    fillOptions(f.elements.province, window.PROVINCES || [], r.province, '— ไม่ระบุ —');
+    $('#editFoodList').innerHTML = '';
+    ((data && data.lists && data.lists.food) || []).forEach((v) => $('#editFoodList').append(el('option', { value: v })));
+
+    EDIT_FIELDS.forEach((k) => {
+      if (k === 'attendance' || k === 'province') return;
+      const x = f.elements[k];
+      if (x) x.value = r[k] || '';
+    });
+    // หมายเหตุ: ไม่เอาบันทึกอัตโนมัติ "ผู้ดูแลเปลี่ยน…" มาแก้ซ้ำ ให้คงไว้ตามเดิม
+    f.elements.absence_note.value = r.absence_note || '';
+
+    // คำถามเพิ่มเติม
+    const qBox = $('#editQuestions');
+    qBox.innerHTML = '';
+    const qs = (m.questions || []);
+    if (qs.length) {
+      qBox.append(el('h3', { text: 'คำถามเพิ่มเติม' }));
+      qs.forEach((q, i) => {
+        const input = el(q.long ? 'textarea' : 'input', { 'data-q': String(i) });
+        if (q.long) input.rows = 2;
+        input.value = answerOf(r, q.q);
+        qBox.append(el('label', { class: 'field wide' }, [q.q, input]));
+      });
+    }
+    syncRespEditor();
+    $('#editRespDialog').showModal();
+    f.elements.first_name.focus();
+  }
+
+  function syncRespEditor() {
+    if (!editingResp) return;
+    const f = $('#editRespForm');
+    const att = f.elements.attendance.value;
+    const m = editingResp.meeting;
+    $('#editOnsite').hidden = att !== 'On-site';
+    $('#editLodging').hidden = !(att === 'On-site' && m.type === 'workshop');
+    $('#editQuestions').hidden = att === 'ไม่เข้าร่วม';
+    const need = f.elements.need_lodging.value === 'ต้องการ';
+    ['room_type', 'check_in', 'check_out', 'roommate'].forEach((k) => { f.elements[k].closest('label').hidden = !need; });
+    f.elements.roommate.closest('label').hidden = !need || f.elements.room_type.value !== 'พักคู่';
+  }
+
+  function closeRespEditor() {
+    $('#editRespDialog').close();
+    editingResp = null;
+  }
+
+  async function saveRespEditor(e) {
+    e.preventDefault();
+    if (!editingResp) return;
+    const f = $('#editRespForm');
+    const values = {};
+    EDIT_FIELDS.forEach((k) => { values[k] = String(f.elements[k].value || '').trim(); });
+    values.custom_answers = $$('#editQuestions [data-q]').map((x) => x.value.trim());
+    const { meeting: m, row: r } = editingResp;
+    const err = $('#editRespError');
+    err.hidden = true;
+    await withBusy($('#editRespSave'), async () => {
+      try {
+        await call('updateResponse', { id: m.id, email: r.email, values });
+        closeRespEditor();
+        toast('บันทึกการแก้ไขแล้ว');
+        data = await call('overview');
+        renderMeetings();
+        const fresh = data.meetings.find((x) => x.id === m.id);
+        if (fresh) await openResponses(fresh);
+      } catch (ex) {
+        err.textContent = ex.message;
+        err.hidden = false;
+      }
+    });
   }
 
   /** เปลี่ยนเป็นไม่เข้าร่วม หรือ ลบรายชื่อ แล้วโหลดยอดและรายชื่อใหม่ */
@@ -1024,6 +1130,11 @@
     $('#backToListBtn').addEventListener('click', () => showMeetingView('list'));
     $('#csvBtn').addEventListener('click', downloadCsv);
     $('#registerBtn').addEventListener('click', downloadRegister);
+    $('#editRespForm').addEventListener('submit', saveRespEditor);
+    $('#editRespForm').addEventListener('change', syncRespEditor);
+    $('#editRespClose').addEventListener('click', closeRespEditor);
+    $('#editRespCancel').addEventListener('click', closeRespEditor);
+    $('#editRespDialog').addEventListener('cancel', () => { editingResp = null; });
     $('#addQuestionBtn').addEventListener('click', () => {
       if ($$('#questionList .q-row').length >= MAX_QUESTIONS) return;
       const row = questionRow(null);

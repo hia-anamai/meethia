@@ -288,11 +288,70 @@
     </div>
 
     <div class="toast" id="toast" role="status" hidden></div>
+
+    <!-- แก้ไขข้อมูลผู้ตอบ (ผู้ดูแลแก้แทน เช่น เปลี่ยนรูปแบบการเข้าร่วม) -->
+    <dialog class="help-dialog edit-dialog" id="editRespDialog" aria-labelledby="editRespTitle">
+      <form id="editRespForm" novalidate>
+        <div class="help-head">
+          <p class="help-eyebrow">แก้ไขข้อมูลผู้ตอบ</p>
+          <h2 id="editRespTitle"></h2>
+          <button type="button" class="help-close" id="editRespClose" aria-label="ปิด">×</button>
+        </div>
+        <div class="help-body edit-body">
+          <p class="hint" id="editRespEmail"></p>
+          <div class="grid">
+            <label class="field">คำนำหน้า<input name="prefix"></label>
+            <label class="field">ชื่อ<input name="first_name"></label>
+            <label class="field">นามสกุล<input name="last_name"></label>
+            <label class="field">ตำแหน่ง<input name="position"></label>
+            <label class="field wide">หน่วยงาน<input name="unit"></label>
+            <label class="field">จังหวัด<select name="province"></select></label>
+            <label class="field">โทรศัพท์<input name="phone" inputmode="tel"></label>
+            <label class="field wide">รูปแบบการเข้าร่วม<select name="attendance"></select></label>
+          </div>
+
+          <div class="grid" id="editOnsite">
+            <label class="field">ประเภทอาหาร<input name="food" list="editFoodList"><datalist id="editFoodList"></datalist></label>
+            <label class="field">อาหารที่แพ้<input name="allergy"></label>
+          </div>
+
+          <div id="editLodging">
+            <h3>ที่พักและการเดินทาง</h3>
+            <div class="grid">
+              <label class="field">ที่พัก
+                <select name="need_lodging">
+                  <option value="">— ไม่ระบุ —</option>
+                  <option>ต้องการ</option><option>ไม่ต้องการ</option><option>ไม่พักค้าง</option>
+                </select>
+              </label>
+              <label class="field">ประเภทห้อง
+                <select name="room_type"><option value="">—</option><option>พักคู่</option><option>พักเดี่ยว</option></select>
+              </label>
+              <label class="field">วันเข้าพัก<input type="date" name="check_in"></label>
+              <label class="field">วันออก<input type="date" name="check_out"></label>
+              <label class="field">ผู้พักร่วม<input name="roommate"></label>
+              <label class="field">การเดินทาง<input name="travel" placeholder="คั่นด้วย , ถ้ามีหลายข้อ"></label>
+              <label class="field wide">หมายเหตุที่พัก<input name="lodging_note"></label>
+            </div>
+          </div>
+
+          <div id="editQuestions"></div>
+
+          <label class="field wide">หมายเหตุ<textarea name="absence_note" rows="2" placeholder="เช่น แจ้งทางโทรศัพท์ว่าติดราชการ"></textarea></label>
+          <p class="form-error" id="editRespError" hidden></p>
+        </div>
+        <div class="edit-foot">
+          <button class="btn ghost" type="button" id="editRespCancel">ยกเลิก</button>
+          <button class="btn primary" type="submit" id="editRespSave">บันทึกการแก้ไข</button>
+        </div>
+      </form>
+    </dialog>
     <footer class="foot" id="foot"></footer>
   </main>
 
   <script src="/config.js"></script>
   <script src="/mock.js"></script>
+  <script src="/provinces.js"></script>
   <script src="/vendor/qrcode.js"></script>
   <script src="/admin.js"></script>
   <script src="/help.js"></script>
