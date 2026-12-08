@@ -345,6 +345,37 @@
     renderConfig();
   }
 
+  /** ปุ่มรีเฟรช: โหลดยอด/รายชื่อล่าสุดจากชีต ไม่ทับค่าที่กำลังแก้ในแท็บอื่น และคงตัวกรอง/คำค้นไว้ */
+  async function refreshMeetings(e) {
+    await withBusy(e.currentTarget, async () => {
+      try {
+        data = await call('overview');
+        renderMeetings();
+        toast('อัปเดตข้อมูลล่าสุดแล้ว ' + nowTime());
+      } catch (ex) { toast(ex.message, true); }
+    }, 'กำลังโหลด…');
+  }
+
+  async function refreshResponses(e) {
+    if (!currentResponses) return;
+    const id = currentResponses.meeting.id;
+    await withBusy(e.currentTarget, async () => {
+      try {
+        data = await call('overview');
+        renderMeetings();
+        const fresh = data.meetings.find((x) => x.id === id);
+        if (!fresh) { toast('ไม่พบการประชุมนี้แล้ว (อาจถูกลบ)', true); showMeetingView('list'); return; }
+        await openResponses(fresh);
+        toast('อัปเดตรายชื่อล่าสุดแล้ว ' + nowTime());
+      } catch (ex) { toast(ex.message, true); }
+    }, 'กำลังโหลด…');
+  }
+
+  const nowTime = () => {
+    const d = new Date();
+    return '(' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' น.)';
+  };
+
   /* ------------------------------------------------------------ tabs */
 
   function showTab(name) {
@@ -1302,6 +1333,8 @@
     $('#backToListBtn').addEventListener('click', () => showMeetingView('list'));
     $('#csvBtn').addEventListener('click', downloadCsv);
     $('#registerBtn').addEventListener('click', downloadRegister);
+    $('#refreshMeetingsBtn').addEventListener('click', refreshMeetings);
+    $('#refreshRespBtn').addEventListener('click', refreshResponses);
     $('#respSearch').addEventListener('input', (e) => { respView.query = e.target.value; renderRespRows(); });
     $('#respDrawerClose').addEventListener('click', closeRespDrawer);
     $('#respDrawer').addEventListener('cancel', () => { drawerResp = null; });

@@ -76,7 +76,10 @@
           </section>
           <div class="toolbar">
             <p class="hint" id="meetingCount"></p>
-            <button class="btn primary" type="button" id="newMeetingBtn">+ เพิ่มการประชุม</button>
+            <div class="toolbar-right">
+              <button class="btn ghost small" type="button" id="refreshMeetingsBtn" title="โหลดยอดตอบรับล่าสุดจาก Google Sheet">↻ รีเฟรช</button>
+              <button class="btn primary" type="button" id="newMeetingBtn">+ เพิ่มการประชุม</button>
+            </div>
           </div>
           <div class="card flush">
             <div class="table-scroll">
@@ -223,6 +226,7 @@
           <div class="toolbar">
             <button class="btn ghost small" type="button" id="backToListBtn">← กลับ</button>
             <div class="toolbar-right">
+              <button class="btn ghost small" type="button" id="refreshRespBtn" title="โหลดรายชื่อล่าสุดจาก Google Sheet">↻ รีเฟรช</button>
               <button class="btn ghost small" type="button" id="sendOnlineBtn" hidden>ส่งข้อมูลประชุมออนไลน์ทางอีเมล</button>
               <button class="btn ghost small" type="button" id="csvBtn" title="เฉพาะผู้ที่ตอบเข้าร่วม (On-site / Online) ข้อมูลครบทุกคอลัมน์">ดาวน์โหลด CSV ผู้เข้าร่วม</button>
               <button class="btn primary small" type="button" id="registerBtn" title="ไฟล์ Excel พร้อมพิมพ์ ตามแบบทะเบียนลงนามของกอง">ทะเบียนลงนาม (Excel)</button>
