@@ -118,6 +118,12 @@ ok('deleteResponse works', r.ok && admin('responses', { id: eid }).rows.length =
 r = admin('saveConfig', { values: { pdpa_retention_years: '5', admin_emails: 'owner@ku.th, second@ku.th', register_fixed_people: 'นาย ก ข\nผู้อำนวยการ\n\nนาง ค ง\nหัวหน้า' } });
 ok('saveConfig keeps multiline fixed people', r.ok && admin('overview').config.register_fixed_people.split('\n').length === 5, JSON.stringify(r));
 ok('second admin can log in', admin('login', { id_token: 'tok-second' }).ok);
+// รายชื่อเจ้าหน้าที่ยาวเกิน 1,500 ตัวอักษร (เคยถูกตัดท้ายทิ้งตอนบันทึก)
+const longList = Array.from({ length: 60 }, (_, i) => (i % 10 === 0 ? '[กลุ่มที่ ' + i + ']\n' : '') +
+  'นางสาวทดสอบ' + i + ' นามสกุลยาวพอสมควร' + i + '\nนักวิชาการสาธารณสุขชำนาญการพิเศษ (พนักงานราชการ)').join('\n\n');
+r = admin('saveConfig', { values: { pdpa_retention_years: '5', admin_emails: 'owner@ku.th, second@ku.th', register_fixed_people: longList } });
+ok('saveConfig keeps long staff list (> 1500 chars) whole', r.ok && longList.length > 3000 && admin('overview').config.register_fixed_people === longList, longList.length);
+ok('saveConfig rejects staff list over limit', !admin('saveConfig', { values: { pdpa_retention_years: '5', register_fixed_people: 'x'.repeat(40001) } }).ok);
 ok('cannot remove own email', !admin('saveConfig', { values: { pdpa_retention_years: '5', admin_emails: 'second@ku.th' } }).ok);
 
 process.stdout.write('\n' + passes + ' passed, ' + fails + ' failed\n');

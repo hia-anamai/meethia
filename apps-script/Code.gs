@@ -229,7 +229,7 @@ function publicConfig_() {
 }
 
 /** ข้อความหลายบรรทัด: ตัดช่องว่างซ้ำในแต่ละบรรทัด แต่คงการขึ้นบรรทัดใหม่ไว้ */
-function cleanNote_(v) {
+function cleanNote_(v, max) {
   return String(v == null ? '' : v)
     .replace(/\r/g, '')
     .split('\n')
@@ -237,7 +237,7 @@ function cleanNote_(v) {
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
-    .slice(0, 1500);
+    .slice(0, max || 1500);
 }
 
 /** แปลงข้อความหลายบรรทัดเป็น HTML ที่ปลอดภัยสำหรับอีเมล */
@@ -820,6 +820,7 @@ const CONFIG_KEYS = ['site_url', 'contact_phone', 'pdpa_retention_years', 'pdpa_
  * รูปแบบ: บรรทัด [ชื่อกลุ่ม] เริ่มกลุ่มใหม่ · คนละย่อหน้า บรรทัดแรก = คำนำหน้า+ชื่อ นามสกุล บรรทัดถัดไป = ตำแหน่ง (หลายบรรทัดได้)
  * แก้ได้ที่หน้าผู้ดูแล > ตั้งค่าทั่วไป
  */
+const REGISTER_FIXED_MAX = 40000; // ราว 600 คน
 const REGISTER_FIXED_DEFAULT = [
   'นางจิตติมา รอดสวาสดิ์',
   'ผู้อำนวยการ',
@@ -1349,12 +1350,16 @@ function adminSaveConfig_(values, currentEmail) {
       return { ok: false, error: 'ตัวอักษรนำหน้ารหัสประชุมใช้ A–Z และตัวเลข 1–10 ตัว ขึ้นต้นด้วยตัวอักษร' };
     }
   }
+  // รายชื่อเจ้าหน้าที่ยาวได้ (เซลล์ Google Sheet เก็บได้ 50,000 ตัวอักษร) ถ้าเกินแจ้งเตือน ไม่ตัดทิ้งเงียบ ๆ
+  if (cleanNote_(values.register_fixed_people, REGISTER_FIXED_MAX + 1).length > REGISTER_FIXED_MAX) {
+    return { ok: false, error: 'รายชื่อเจ้าหน้าที่ยาวเกิน ' + REGISTER_FIXED_MAX.toLocaleString() + ' ตัวอักษร กรุณาลดรายชื่อ' };
+  }
   const sh = ss_().getSheetByName(SHEET.CONFIG);
   const rows = readTable_(SHEET.CONFIG);
   CONFIG_KEYS.forEach(function (k) {
     if (!(k in values)) return;
     const v = k === 'pdpa_retention_years' ? years
-      : k === 'register_fixed_people' ? safeCell_(cleanNote_(values[k])) // หลายบรรทัด
+      : k === 'register_fixed_people' ? safeCell_(cleanNote_(values[k], REGISTER_FIXED_MAX)) // หลายบรรทัด
         : safeCell_(clean_(values[k], k === 'admin_emails' ? 2000 : 300));
     const r = rows.find(function (x) { return String(x.key).trim() === k; });
     if (r) sh.getRange(r._row, 2).setValue(v);
